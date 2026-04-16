@@ -109,7 +109,7 @@
     <div id="root" class="flex-1 overflow-hidden flex flex-col"></div>
 
     <script type="text/babel">
-        const { useState, useEffect, useRef } = React;
+        const { useState, useEffect, useRef, useMemo } = React;
 
         // --- PROTOCOL CONFIGURATION & RANGES ---
         const scoreConfigs = {
@@ -309,8 +309,12 @@
         const App = () => {
             // Load from LocalStorage or initialize empty
             const [players, setPlayers] = useState(() => {
-                const saved = localStorage.getItem('newman-battlepoints-v2');
-                if (saved) return JSON.parse(saved);
+                try {
+                    const saved = localStorage.getItem('newman-battlepoints-v2');
+                    if (saved) return JSON.parse(saved);
+                } catch (e) {
+                    console.warn("Browser blocked localStorage access", e);
+                }
                 return [
                     generatePlayer('Sarah Jenkins', 'Front Row'),
                     generatePlayer('Chloe Smith', 'Half Back'),
@@ -328,7 +332,11 @@
 
             // Save to LocalStorage whenever players change
             useEffect(() => {
-                localStorage.setItem('newman-battlepoints-v2', JSON.stringify(players));
+                try {
+                    localStorage.setItem('newman-battlepoints-v2', JSON.stringify(players));
+                } catch (e) {
+                    console.warn("Browser blocked localStorage save", e);
+                }
             }, [players]);
 
             const selectedPlayer = players.find(p => p.id === selectedId) || players[0];
