@@ -1,15 +1,9 @@
-<!-- Chosen Palette: Newman Women's Shield (Black #050505, Crimson Red #dc2626, Accent Purple #9333ea, Slate #64748b) -->
-<!-- Application Structure Plan: 
-    1. Sidebar: Player roster with sorting toggle (Position vs Rank). Includes 'Manage Squad' and 'Export' utilities.
-    2. Main View (Player Profile):
-       a. Hero Stats & Radar Chart: Updates dynamically as scores are changed.
-       b. Score Cards: 4 pillars of the protocol. Fixed layout overlap by using flex-1 min-w-0 wrapping. Added +/- buttons bound by strict protocol min/max ranges.
-    3. Modals: Squad Manager for adding/removing actual players.
-    4. State: Uses localStorage for data persistence across sessions/refreshes. -->
-<!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <!-- Chosen Palette: Newman Women's Shield (Black #050505, Crimson Red #dc2626, Accent Purple #9333ea, Slate #64748b) -->
+    <!-- Application Structure Plan: Sidebar for squad management and live leaderboard. Main view for individual player scoring. Floating Guide Tab on the right edge triggers a slide-out panel containing the full Battlepoint Protocol for quick reference. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Newman Academy: Battlepoint System</title>
@@ -79,10 +73,15 @@
             font-style: normal;
         }
         
-        /* Stop text selection when clicking +/- rapidly */
         .no-select {
             user-select: none;
             -webkit-user-select: none;
+        }
+
+        /* Floating Tab specific styling */
+        .vertical-text {
+            writing-mode: vertical-rl;
+            text-orientation: mixed;
         }
     </style>
 </head>
@@ -149,6 +148,55 @@
             'Front Row': 'Forwards', 'Second Row': 'Forwards', 'Back Row': 'Forwards',
             'Half Back': 'Backs', 'Centre': 'Backs', 'Back Three': 'Backs'
         };
+
+        const GUIDE_DATA = [
+            {
+                title: "Attack", icon: "⚡",
+                criteria: [
+                    { name: "Speed of Ball", desc: "Fast, accurate service at ruck/base of breakdown.", range: "0–2" },
+                    { name: "Attack Weakness", desc: "Ability to break lines, make metres, manipulate defenders.", range: "0–4" },
+                    { name: "Exploiting Space", desc: "Identifying & executing on overlaps, width, or blindside threats.", range: "0–3" },
+                    { name: "Finding Mismatches", desc: "Drawing tight forwards into wide channels, isolating slower defenders.", range: "0–3" },
+                    { name: "Errors (Neg)", desc: "Knock-ons, poor handling, misreads.", range: "-1 to -3", neg: true }
+                ],
+                tip: "Higher scores should factor in linebreaks in tough field zones (e.g., own 22 exit vs. red zone pressure)."
+            },
+            {
+                title: "Defence", icon: "🛡",
+                criteria: [
+                    { name: "Ruck Dominance", desc: "Arrival timing, cleanouts, slowing ball or winning turnover.", range: "0–4" },
+                    { name: "Collision Dominance", desc: "Dominant tackles, momentum stops, tackle depth.", range: "0–3" },
+                    { name: "Turnovers", desc: "Jackals, strips, intercepts.", range: "0–3" },
+                    { name: "Counter / Transitions", desc: "Chase line integrity, kick pressure, reactions off errors.", range: "0–2" },
+                    { name: "Defensive Errors (Neg)", desc: "Missed tackles, soft shoulders, poor alignment or spacing.", range: "-1 to -3", neg: true },
+                    { name: "Cards / Discipline", desc: "Yellow/red cards, repeated infringements.", range: "-2 to -4", neg: true }
+                ],
+                tip: "Reward players for ‘invisible’ defensive work (e.g., covering 2nd threat, forcing early passes)."
+            },
+            {
+                title: "Conversion", icon: "🎯",
+                criteria: [
+                    { name: "Set Piece Impact", desc: "Clean lineout ball, scrum penalties won, successful mauls or strike plays.", range: "0–3" },
+                    { name: "22 Entry Success", desc: "Points per entry or pressure build-up leading to penalties/tries.", range: "0–3" },
+                    { name: "Possession Errors", desc: "Handling, forward passes, breakdown infringements that kill momentum.", range: "-1 to -3", neg: true },
+                    { name: "Kicking Execution", desc: "Tactical kicks that gain ground, force errors, or create scoring chances.", range: "0–3" }
+                ],
+                tip: "A back row player getting +1 for a support line in a try from a scrum is valid—even if unseen."
+            },
+            {
+                title: "Individual Contributions", icon: "🧩",
+                criteria: [
+                    { name: "Effective Assists", desc: "Use the 0–4 system: from ineffective to linebreaking try assist.", range: "0–4" },
+                    { name: "Tactical Kicks", desc: "Cross-field, grubbers, 50-22s, chip-and-chase.", range: "0–3" },
+                    { name: "Scrum Penalties Won", desc: "Reward front rows and lifters.", range: "0–3" },
+                    { name: "Lineout Turnovers", desc: "Defensive steals, pressure on opposition throw.", range: "0–3" },
+                    { name: "Repeat Tackles", desc: "2+ tackles in a phase, effort repeat efforts in backfield.", range: "0–2" },
+                    { name: "Double/Triple Touches", desc: "Involvement in multiple phases, especially with impact.", range: "0–2" },
+                    { name: "Discipline / Errors", desc: "Cards, missed systems, or unforced handling/kick errors.", range: "-1 to -4", neg: true }
+                ],
+                tip: "Use video to highlight double touches—especially useful for linking players or phase shapers."
+            }
+        ];
 
         // --- DATA HELPERS ---
         const createEmptyScores = () => ({
@@ -272,7 +320,6 @@
                         const conf = scoreConfigs[macroKey][microKey];
                         return (
                             <div key={microKey} className="flex justify-between items-center gap-2 py-1 border-b border-white/5 last:border-0">
-                                {/* Flex-1 and min-w-0 ensures the text wraps and doesn't push the buttons out */}
                                 <div className="flex flex-col flex-1 min-w-0 pr-1">
                                     <span className="text-[10px] md:text-xs font-semibold text-slate-300 uppercase leading-tight whitespace-normal break-words">
                                         {conf.label}
@@ -280,7 +327,6 @@
                                     <span className="text-[8px] text-slate-500">Limits: {conf.min > 0 ? `+${conf.min}` : conf.min} to +{conf.max}</span>
                                 </div>
                                 
-                                {/* Edit Controls - shrink-0 ensures they keep their width */}
                                 <div className="flex items-center gap-1 shrink-0 no-select">
                                     <button 
                                         onClick={() => onUpdate(macroKey, microKey, -1)}
@@ -307,7 +353,6 @@
 
 
         const App = () => {
-            // Load from LocalStorage or initialize empty
             const [players, setPlayers] = useState(() => {
                 try {
                     const saved = localStorage.getItem('newman-battlepoints-v2');
@@ -319,18 +364,17 @@
                     generatePlayer('Sarah Jenkins', 'Front Row'),
                     generatePlayer('Chloe Smith', 'Half Back'),
                     generatePlayer('Mia Davis', 'Back Three')
-                ]; // Default examples
+                ];
             });
             
             const [selectedId, setSelectedId] = useState(players[0]?.id || null);
-            const [sortMode, setSortMode] = useState('position'); // 'position' or 'score'
+            const [sortMode, setSortMode] = useState('position');
             const [showSquadManager, setShowSquadManager] = useState(false);
+            const [showGuide, setShowGuide] = useState(false);
 
-            // New Player Form State
             const [newName, setNewName] = useState('');
             const [newPos, setNewPos] = useState('Back Row');
 
-            // Save to LocalStorage whenever players change
             useEffect(() => {
                 try {
                     localStorage.setItem('newman-battlepoints-v2', JSON.stringify(players));
@@ -350,7 +394,6 @@
                     const conf = scoreConfigs[macro][micro];
                     let newVal = p.scores[macro][micro] + delta;
                     
-                    // Enforce limits
                     if (newVal < conf.min) newVal = conf.min;
                     if (newVal > conf.max) newVal = conf.max;
                     
@@ -409,13 +452,11 @@
                 document.body.removeChild(link);
             };
 
-            // Sorted display list
             const displayPlayers = useMemo(() => {
                 let list = [...players];
                 if (sortMode === 'score') {
                     list.sort((a, b) => b.total - a.total);
                 } else {
-                    // Sort by Position order, then name
                     const posOrder = Object.keys(POSITIONS);
                     list.sort((a, b) => {
                         const aIdx = posOrder.indexOf(a.position);
@@ -428,21 +469,19 @@
             }, [players, sortMode]);
 
             return (
-                <div className="flex-1 flex overflow-hidden p-4 md:p-6 gap-6 max-w-[1600px] mx-auto w-full">
+                <div className="flex-1 flex overflow-hidden p-4 md:p-6 gap-6 max-w-[1600px] mx-auto w-full relative">
                     
                     {/* LEFT: LEADERBOARD SIDEBAR */}
                     <aside className="w-80 glass-panel rounded-2xl flex flex-col overflow-hidden shrink-0 hidden md:flex">
                         <div className="p-4 border-b border-newman-border bg-black/40">
                             <h2 className="font-black uppercase tracking-tight text-lg">Squad Roster</h2>
                             
-                            {/* Toolbar */}
                             <div className="flex flex-wrap gap-2 mt-3">
                                 <button onClick={() => setShowSquadManager(true)} className="flex-1 bg-slate-800 hover:bg-slate-700 text-xs py-1.5 rounded font-bold transition-colors">Manage</button>
                                 <button onClick={exportCSV} className="flex-1 bg-slate-800 hover:bg-emerald-600 text-xs py-1.5 rounded font-bold transition-colors">Export</button>
                                 <button onClick={handleResetMatch} className="w-full bg-newman-red/20 hover:bg-newman-red text-red-100 text-xs py-1.5 rounded font-bold transition-colors">Reset Scores</button>
                             </div>
 
-                            {/* Sort Toggle */}
                             <div className="flex bg-slate-900 rounded-lg mt-3 p-1">
                                 <button onClick={() => setSortMode('position')} className={`flex-1 text-[10px] font-bold py-1 rounded uppercase tracking-wider ${sortMode==='position' ? 'bg-slate-700 text-white' : 'text-slate-500 hover:text-slate-300'}`}>Position</button>
                                 <button onClick={() => setSortMode('score')} className={`flex-1 text-[10px] font-bold py-1 rounded uppercase tracking-wider ${sortMode==='score' ? 'bg-newman-purple text-white' : 'text-slate-500 hover:text-slate-300'}`}>Rank</button>
@@ -480,7 +519,6 @@
                     {/* RIGHT: PLAYER PROFILE (Main Tracker) */}
                     <main className="flex-1 flex flex-col gap-6 overflow-y-auto custom-scrollbar pr-2 relative">
                         
-                        {/* Mobile controls toggle (visible only on small screens) */}
                         <div className="md:hidden flex gap-2">
                             <button onClick={() => setShowSquadManager(true)} className="flex-1 bg-slate-800 text-xs py-2 rounded font-bold">Manage Squad</button>
                             <select 
@@ -498,9 +536,7 @@
                             </div>
                         ) : (
                             <>
-                                {/* Player Header & Radar */}
                                 <div className="glass-panel rounded-2xl p-4 md:p-6 flex flex-col xl:flex-row gap-6 items-center border-t-4 border-t-newman-purple shrink-0">
-                                    
                                     <div className="flex-1 w-full xl:w-auto">
                                         <div className="flex items-center gap-3 mb-2">
                                             <span className="bg-slate-800 text-white text-[10px] uppercase tracking-widest px-2 py-1 rounded border border-slate-600">{selectedPlayer.unit}</span>
@@ -527,47 +563,89 @@
                                             <RadarChart player={selectedPlayer} teamData={players} />
                                         </div>
                                     </div>
-
                                 </div>
 
-                                {/* Detail Cards Grid - The Scoring Engine */}
                                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 pb-6">
                                     <ScoreCard 
-                                        title="Attack" 
-                                        macroKey="attack"
-                                        icon="⚡" 
-                                        scores={selectedPlayer.scores.attack} 
-                                        total={calcCategoryTotal(selectedPlayer.scores.attack)}
-                                        onUpdate={handleUpdateScore}
+                                        title="Attack" macroKey="attack" icon="⚡" 
+                                        scores={selectedPlayer.scores.attack} total={calcCategoryTotal(selectedPlayer.scores.attack)} onUpdate={handleUpdateScore}
                                     />
                                     <ScoreCard 
-                                        title="Defence" 
-                                        macroKey="defence"
-                                        icon="🛡" 
-                                        scores={selectedPlayer.scores.defence} 
-                                        total={calcCategoryTotal(selectedPlayer.scores.defence)}
-                                        onUpdate={handleUpdateScore}
+                                        title="Defence" macroKey="defence" icon="🛡" 
+                                        scores={selectedPlayer.scores.defence} total={calcCategoryTotal(selectedPlayer.scores.defence)} onUpdate={handleUpdateScore}
                                     />
                                     <ScoreCard 
-                                        title="Conversion" 
-                                        macroKey="conversion"
-                                        icon="🎯" 
-                                        scores={selectedPlayer.scores.conversion} 
-                                        total={calcCategoryTotal(selectedPlayer.scores.conversion)}
-                                        onUpdate={handleUpdateScore}
+                                        title="Conversion" macroKey="conversion" icon="🎯" 
+                                        scores={selectedPlayer.scores.conversion} total={calcCategoryTotal(selectedPlayer.scores.conversion)} onUpdate={handleUpdateScore}
                                     />
                                     <ScoreCard 
-                                        title="Individual" 
-                                        macroKey="individual"
-                                        icon="🧩" 
-                                        scores={selectedPlayer.scores.individual} 
-                                        total={calcCategoryTotal(selectedPlayer.scores.individual)}
-                                        onUpdate={handleUpdateScore}
+                                        title="Individual" macroKey="individual" icon="🧩" 
+                                        scores={selectedPlayer.scores.individual} total={calcCategoryTotal(selectedPlayer.scores.individual)} onUpdate={handleUpdateScore}
                                     />
                                 </div>
                             </>
                         )}
                     </main>
+
+                    {/* FLOATING GUIDE TAB */}
+                    <button 
+                        onClick={() => setShowGuide(true)}
+                        className="fixed right-0 top-1/2 -translate-y-1/2 bg-newman-purple hover:bg-purple-500 text-white py-6 px-1.5 rounded-l-lg shadow-2xl z-40 transition-colors flex items-center justify-center border-l border-y border-white/20"
+                    >
+                        <div className="flex items-center gap-2 vertical-text uppercase tracking-[0.2em] font-bold text-xs">
+                            <span className="unicode-icon transform rotate-90 text-sm">📖</span> Guide
+                        </div>
+                    </button>
+
+                    {/* MODAL: SCORING GUIDE (Slide Out Panel) */}
+                    <div 
+                        className={`fixed inset-0 bg-black/60 backdrop-blur-sm z-50 transition-opacity duration-300 ${showGuide ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
+                        onClick={() => setShowGuide(false)}
+                    >
+                        <div 
+                            className={`absolute top-0 right-0 h-full w-full max-w-md glass-panel border-l border-white/10 shadow-2xl transform transition-transform duration-300 ease-in-out flex flex-col ${showGuide ? 'translate-x-0' : 'translate-x-full'}`}
+                            onClick={e => e.stopPropagation()}
+                        >
+                            <div className="p-5 border-b border-white/10 flex justify-between items-center bg-black/50">
+                                <div>
+                                    <h2 className="text-xl font-black uppercase tracking-tight text-white flex items-center gap-2">
+                                        <span className="unicode-icon text-newman-purple">📖</span> Scoring Guide
+                                    </h2>
+                                    <p className="text-[10px] text-slate-400 uppercase tracking-widest mt-1">Official Criteria & Ranges</p>
+                                </div>
+                                <button onClick={() => setShowGuide(false)} className="text-slate-400 hover:text-white font-bold text-2xl px-2">&times;</button>
+                            </div>
+                            
+                            <div className="flex-1 overflow-y-auto custom-scrollbar p-5 space-y-8">
+                                {GUIDE_DATA.map((section, idx) => (
+                                    <div key={idx}>
+                                        <h3 className="text-lg font-bold uppercase tracking-tight text-newman-purple border-b border-newman-purple/30 pb-2 mb-4 flex items-center gap-2">
+                                            <span className="unicode-icon">{section.icon}</span> {section.title}
+                                        </h3>
+                                        <div className="space-y-4 mb-4">
+                                            {section.criteria.map((crit, cIdx) => (
+                                                <div key={cIdx} className="bg-white/5 rounded p-3 border border-white/5 flex justify-between gap-4">
+                                                    <div>
+                                                        <h4 className={`text-sm font-bold ${crit.neg ? 'text-red-400' : 'text-slate-200'}`}>{crit.name}</h4>
+                                                        <p className="text-xs text-slate-400 mt-1 leading-snug">{crit.desc}</p>
+                                                    </div>
+                                                    <div className="shrink-0 text-right">
+                                                        <span className={`inline-block px-2 py-1 rounded text-[10px] font-bold border ${crit.neg ? 'bg-red-500/10 text-red-400 border-red-500/20' : 'bg-slate-800 text-slate-300 border-slate-600'}`}>
+                                                            {crit.range}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                        <div className="bg-newman-purple/10 border-l-2 border-newman-purple p-3 rounded-r flex items-start gap-3">
+                                            <span className="unicode-icon mt-0.5">🧠</span>
+                                            <p className="text-xs text-purple-200 leading-snug"><strong className="font-bold">Context Tip:</strong> {section.tip}</p>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
 
                     {/* MODAL: SQUAD MANAGER */}
                     {showSquadManager && (
@@ -578,8 +656,7 @@
                                     <button onClick={() => setShowSquadManager(false)} className="text-slate-400 hover:text-white font-bold">X</button>
                                 </div>
                                 
-                                <div className="p-6 flex-1 overflow-y-auto">
-                                    {/* Add Player Form */}
+                                <div className="p-6 flex-1 overflow-y-auto custom-scrollbar">
                                     <form onSubmit={handleAddPlayer} className="bg-black/50 p-4 rounded-xl border border-white/10 mb-8 flex flex-col md:flex-row gap-4 items-end">
                                         <div className="flex-1 w-full">
                                             <label className="block text-xs font-bold text-slate-400 uppercase mb-1">Player Name</label>
@@ -594,7 +671,6 @@
                                         <button type="submit" className="bg-newman-purple hover:bg-purple-600 text-white font-bold py-2 px-6 rounded text-sm w-full md:w-auto transition-colors">Add</button>
                                     </form>
 
-                                    {/* List of current players */}
                                     <div>
                                         <h3 className="text-xs font-bold text-slate-400 uppercase mb-3">Current Roster ({players.length})</h3>
                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -604,7 +680,7 @@
                                                         <p className="font-bold text-sm text-white">{p.name}</p>
                                                         <p className="text-[10px] text-slate-400 uppercase">{p.position}</p>
                                                     </div>
-                                                    <button onClick={() => handleRemovePlayer(p.id)} className="text-slate-500 hover:text-newman-red bg-slate-900 px-2 py-1 rounded text-xs font-bold">Remove</button>
+                                                    <button onClick={() => handleRemovePlayer(p.id)} className="text-slate-500 hover:text-newman-red bg-slate-900 px-2 py-1 rounded text-xs font-bold transition-colors">Remove</button>
                                                 </div>
                                             ))}
                                         </div>
